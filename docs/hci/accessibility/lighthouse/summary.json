@@ -1,0 +1,143 @@
+{
+  "tool": "Lighthouse",
+  "at": "2026-11-27T09:00:23.909Z",
+  "base": "http://localhost:5188",
+  "note": "Development server (unminified); only accessibility and best-practices categories were run.",
+  "summary": [
+    {
+      "name": "commuter-login",
+      "url": "/login",
+      "form": "mobile",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/login"
+    },
+    {
+      "name": "commuter-register",
+      "url": "/register",
+      "form": "mobile",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/register"
+    },
+    {
+      "name": "commuter-home-waiting-bar",
+      "url": "/app/home",
+      "form": "mobile",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/app/home"
+    },
+    {
+      "name": "commuter-routes-waiting-bar",
+      "url": "/app/routes",
+      "form": "mobile",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/app/routes"
+    },
+    {
+      "name": "commuter-route-list",
+      "url": "/app/routes/san-fernando/outbound",
+      "form": "mobile",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/app/routes/san-fernando/outbound"
+    },
+    {
+      "name": "driver-login",
+      "url": "/driver/login",
+      "form": "mobile",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/driver/login"
+    },
+    {
+      "name": "driver-dashboard",
+      "url": "/driver/dashboard",
+      "form": "mobile",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/driver/dashboard"
+    },
+    {
+      "name": "admin-login",
+      "url": "/admin/login",
+      "form": "desktop",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/admin/login"
+    },
+    {
+      "name": "admin-dashboard",
+      "url": "/admin/dashboard",
+      "form": "desktop",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/admin/dashboard"
+    },
+    {
+      "name": "admin-active-trips",
+      "url": "/admin/active-trips",
+      "form": "desktop",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/admin/active-trips"
+    },
+    {
+      "name": "admin-jeepneys",
+      "url": "/admin/jeepneys",
+      "form": "desktop",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/admin/jeepneys"
+    },
+    {
+      "name": "admin-jeepney-record",
+      "url": "/admin/jeepneys/J-014",
+      "form": "desktop",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/admin/jeepneys/J-014"
+    },
+    {
+      "name": "admin-driver-profile",
+      "url": "/admin/drivers/DRV-014",
+      "form": "desktop",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/admin/drivers/DRV-014"
+    },
+    {
+      "name": "admin-operators",
+      "url": "/admin/operators",
+      "form": "desktop",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/admin/operators"
+    },
+    {
+      "name": "admin-search",
+      "url": "/admin/search?q=DEMO-014",
+      "form": "desktop",
+      "accessibility": 100,
+      "bestPractices": 100,
+      "failedA11yAudits": [],
+      "finalUrl": "http://localhost:5188/admin/search?q=DEMO-014"
+    }
+  ]
+}

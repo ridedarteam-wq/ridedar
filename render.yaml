@@ -1,0 +1,31 @@
+# Render Blueprint: one Node web service that serves the web app, the API and the WebSocket.
+# Render dashboard → New → Blueprint → select this repository.
+#
+# Evaluation deployment: sample (fictional) accounts and labelled simulated GPS are ON so graders
+# can try every role. On the free plan the SQLite file is temporary: data resets when the service
+# restarts or redeploys. Turn RIDEDAR_SAMPLE_DATA / RIDEDAR_EVALUATION_MODE off for real operation.
+services:
+  - type: web
+    name: ridedar
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/public/config
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      # Administrator password (min. 12 characters). Set it in the dashboard; never commit it.
+      - key: RIDEDAR_ADMIN_PASSWORD
+        sync: false
+      - key: RIDEDAR_ADMIN_USERNAME
+        value: admin
+      # Mapbox PUBLIC token (pk.…), restricted to the Render URL in the Mapbox dashboard.
+      - key: VITE_MAPBOX_ACCESS_TOKEN
+        sync: false
+      - key: RIDEDAR_SAMPLE_DATA
+        value: "true"
+      - key: RIDEDAR_EVALUATION_MODE
+        value: "true"
+      - key: RIDEDAR_TRUST_PROXY
+        value: "true"

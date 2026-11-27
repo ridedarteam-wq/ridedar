@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RideDar — Transit System</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Top Demo Bar for Testing All Figma Prototype Screens -->
+  <aside id="demo-bar" aria-label="Demo Navigation">
+    <span class="label">RideDar Preview</span>
+    <select id="screen-selector" aria-label="Switch screen">
+      <optgroup label="General">
+        <option value="splash">Splash Screen</option>
+        <option value="roles">Select Role</option>
+      </optgroup>
+      <optgroup label="Commuter Routes & Tracking">
+        <option value="commuter">Commuter Dashboard</option>
+        <option value="routes">Search All Routes</option>
+        <option value="track/sf-main">Track: San Fernando (J-014)</option>
+        <option value="track/sf-tukad">Track: Tukad Rural (J-015)</option>
+        <option value="track/min-main">Track: Minalabac (J-021)</option>
+        <option value="track/min-bagolatao">Track: Bagolatao Rural (J-023)</option>
+        <option value="track/pas-main">Track: Pasacao (J-017)</option>
+        <option value="track/pam-main">Track: Pamplona (J-008)</option>
+        <option value="notifications">Advisories & Updates</option>
+        <option value="profile">Commuter Profile</option>
+      </optgroup>
+      <optgroup label="Driver">
+        <option value="login/driver">Driver Login</option>
+        <option value="driver">Driver Dashboard & Controls</option>
+      </optgroup>
+      <optgroup label="Administrator">
+        <option value="admin">Admin Dashboard</option>
+        <option value="admin-drivers">Admin: Drivers Management</option>
+        <option value="admin-schedules">Admin: Schedules & Rural Services</option>
+        <option value="admin-routes">Admin: Covered Routes & Coops</option>
+        <option value="admin-trips">Admin: Trip History Logs</option>
+      </optgroup>
+    </select>
+    <button type="button" class="reset-btn" id="btn-reset-demo">Reset</button>
+  </aside>
+
+  <!-- Main Application Workspace -->
+  <div id="workspace">
+    <main id="app" tabindex="-1" aria-label="RideDar Application">
+      <!-- Dynamic views will render here -->
+    </main>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

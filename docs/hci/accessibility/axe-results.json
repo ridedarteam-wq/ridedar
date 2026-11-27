@@ -1,0 +1,187 @@
+{
+  "tool": "axe-core",
+  "tags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa",
+    "wcag22aa"
+  ],
+  "at": "2026-11-27T08:54:48.553Z",
+  "base": "http://localhost:5188",
+  "results": [
+    {
+      "name": "Commuter login (initial)",
+      "url": "http://localhost:5188/login",
+      "violations": [],
+      "incomplete": [],
+      "passes": 24
+    },
+    {
+      "name": "A. Commuter login — incorrect credentials",
+      "url": "http://localhost:5188/login",
+      "violations": [],
+      "incomplete": [],
+      "passes": 24
+    },
+    {
+      "name": "B. Register — passwords do not match",
+      "url": "http://localhost:5188/register",
+      "violations": [],
+      "incomplete": [],
+      "passes": 25
+    },
+    {
+      "name": "B. Register — passwords match",
+      "url": "http://localhost:5188/register",
+      "violations": [],
+      "incomplete": [],
+      "passes": 25
+    },
+    {
+      "name": "C. Confirm location (I’m Waiting)",
+      "url": "http://localhost:5188/app/track/TRP-2001/wait",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 2
+        }
+      ],
+      "passes": 23
+    },
+    {
+      "name": "C. Waiting details (tracking)",
+      "url": "http://localhost:5188/app/tracking/TRP-2001",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 1
+        }
+      ],
+      "passes": 22
+    },
+    {
+      "name": "C. Home with waiting bar",
+      "url": "http://localhost:5188/app/home",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 3
+        }
+      ],
+      "passes": 20
+    },
+    {
+      "name": "C. Routes with waiting bar",
+      "url": "http://localhost:5188/app/routes",
+      "violations": [],
+      "incomplete": [],
+      "passes": 22
+    },
+    {
+      "name": "C. Profile with waiting bar",
+      "url": "http://localhost:5188/app/profile",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 1
+        }
+      ],
+      "passes": 22
+    },
+    {
+      "name": "Driver dashboard",
+      "url": "http://localhost:5188/driver/dashboard",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 2
+        }
+      ],
+      "passes": 22
+    },
+    {
+      "name": "A. Admin login — incorrect credentials",
+      "url": "http://localhost:5188/admin/login",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 8
+        }
+      ],
+      "passes": 28
+    },
+    {
+      "name": "D. Admin dashboard (incoming / arrived)",
+      "url": "http://localhost:5188/admin/dashboard",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 9
+        }
+      ],
+      "passes": 30
+    },
+    {
+      "name": "D. Admin active trips",
+      "url": "http://localhost:5188/admin/active-trips",
+      "violations": [],
+      "incomplete": [],
+      "passes": 28
+    },
+    {
+      "name": "E. Register jeepney dialog",
+      "url": "http://localhost:5188/admin/jeepneys",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 5
+        }
+      ],
+      "passes": 31
+    },
+    {
+      "name": "E. Jeepney record",
+      "url": "http://localhost:5188/admin/jeepneys/J-014",
+      "violations": [],
+      "incomplete": [],
+      "passes": 28
+    },
+    {
+      "name": "F. Driver profile",
+      "url": "http://localhost:5188/admin/drivers/DRV-014",
+      "violations": [],
+      "incomplete": [],
+      "passes": 32
+    },
+    {
+      "name": "G. Authorise substitute dialog",
+      "url": "http://localhost:5188/admin/jeepneys/J-015",
+      "violations": [],
+      "incomplete": [],
+      "passes": 28
+    },
+    {
+      "name": "Operators list",
+      "url": "http://localhost:5188/admin/operators",
+      "violations": [],
+      "incomplete": [],
+      "passes": 28
+    },
+    {
+      "name": "Search records",
+      "url": "http://localhost:5188/admin/search?q=DEMO-014",
+      "violations": [],
+      "incomplete": [],
+      "passes": 29
+    }
+  ]
+}
