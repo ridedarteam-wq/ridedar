@@ -65,8 +65,8 @@ Older addresses (`/commuter/…`, `/staff/login`, `/driver/map`) redirect to the
 ### Other commands
 
 ```bash
-npm test           # 65 unit + API + scope tests (Vitest; real HTTP server + SQLite file)
-npm run e2e        # 17 end-to-end browser tests in Google Chrome (Playwright; separate test database)
+npm test           # 69 unit + API + scope tests (Vitest; real HTTP server + SQLite file)
+npm run e2e        # 18 end-to-end browser tests in Google Chrome (Playwright; separate test database)
 npm run build      # type-check (web + server) and build dist/
 npm start          # production server: serves dist/ + API (requires RIDEDAR_ADMIN_PASSWORD)
 npm run db:reset   # delete all records and recreate the initial database (stop the server first)
@@ -82,7 +82,9 @@ npm run db:reset   # delete all records and recreate the initial database (stop 
    - **Track Trip** on J-014 shows the **Jeepney information** (ID, plate, driver, cooperative, route, direction, status) and **Copy trip details**.
    - **I’m Waiting** → **Allow location & continue** → **Confirm**.
    - If you are not near the route, use **Use simulated location (evaluation)**. The driver sees it marked as simulated.
-   - On the tracking screen you can **Cancel waiting signal**.
+   - Move to other pages: the **Waiting for J-014** bar stays above the navigation; tap it to return.
+   - When you no longer need the jeepney, press **Done Waiting** and confirm. Only your waiting signal ends; the jeepney's trip continues until its driver ends it.
+   - **Profile → History** shows the waiting signal and the jeepney's trip, each with its own status.
 2. **Driver** (second tab, `/driver/login`, DRV-014).
    - The yellow **Commuter Waiting Nearby** alert shows the area and the time. **View on Map** opens the waiting pin.
    - **End Trip** closes the waiting signals, saves the trip to history and updates today’s legs and rounds.
@@ -210,7 +212,7 @@ All responses are JSON `{ ok, value | error, code }`. Successful changes also re
 |---|---|
 | Public | `GET /api/public/config`, `GET /api/public/overview`, `GET /api/public/share/:token` |
 | Every role (`commuter`, `driver`, `admin`) | `POST /auth/login`, `POST /auth/logout`, `GET /auth/status`, `GET /session`, `GET /state`, `POST /auth/password`, WS `/ws` |
-| Commuter | `POST /auth/register`, `PATCH /profile`, `POST /waiting`, `POST /waiting/:id/cancel`, `POST /shares`, `POST /shares/:id/stop`, `POST /shares/:id/location`, `POST /notifications/read` |
+| Commuter | `POST /auth/register`, `PATCH /profile`, `POST /waiting`, `POST /waiting/:id/done` (Done Waiting; `/cancel` is an older alias), `POST /shares`, `POST /shares/:id/stop`, `POST /shares/:id/location`, `POST /notifications/read` |
 | Driver | `POST /duty`, `POST /trips` (activate, or activate + start), `POST /trips/:id/start`, `POST /trips/:id/cancel`, `POST /trips/:id/end`, `POST /trips/:id/location`, `POST /trips/:id/gps-mode`, `POST /notifications/read` |
 | Administrator | `POST /vehicles` (unit + operator + primary driver + records in one transaction), `POST /operators`, `PUT /operators/:id`, `POST /authorizations`, `POST /authorizations/:id/revoke`, `POST /vehicles/:id/records`, `PATCH`/`DELETE /vehicle-records/:id`, `GET /vehicle-records/:id/file`, `POST /drivers`, `PATCH /drivers/:id`, `POST /drivers/:id/status`, `POST /drivers/:id/documents`, `GET /documents/:id/file`, `PATCH /documents/:id`, `DELETE /documents/:id`, `PUT /document-types`, `POST /vehicles`, `PUT /vehicles/:id`, `PUT /routes/:routeId/variants`, `POST /violations`, `PATCH /cooperatives/:id`, `PUT /settings`, `POST /notifications/read`, `GET /audit`, `POST /evaluation/refresh-sample-trips` |
 
@@ -242,13 +244,17 @@ legacy/          The earlier vanilla-JS prototype (reference only)
 
 ---
 
-## 8. Test results (run on macOS 12, Node 24, Chrome)
+## 8. Test results
 
-- **`npm test`: 42 passed.**
+**Latest run (27 Nov 2026, Windows 11, Node 24, Chrome): `npm test` 69/69 passed · `npm run e2e` 18/18 passed · `npm run build` OK.** The new tests (HCI refinements, Done Waiting, substitutes, operators) are described in [`docs/hci/HCI-REFINEMENTS-REPORT.md`](docs/hci/HCI-REFINEMENTS-REPORT.md) §4. The list below describes the original test suites (first run on macOS 12, Node 24, Chrome).
+
+### Original test suites
+
+- **`npm test` (original suites): 42 tests.**
   - 28 business-rule tests: inbound/outbound separation, authentication, waiting-signal targeting, duplicates, rate limits, eligibility and expiry, the trip lifecycle, legs vs. rounds, stale GPS, LCC arrival timing, share links, CSV escaping, the simulated-location gate, password changes, settings bounds, sample-trip refresh and the v4 → v5 schema migration.
   - 13 API tests against a real server and SQLite file: registration hashing, the commuter denied on driver/admin APIs (including a forged cookie), CSRF header, login lockout, logout, privacy scoping (commuters get the driver’s name only, never license/contact/e-mail), an admin-created driver’s forced password change → trip → admin record, deactivation ending the session, share links, private document storage (content check, admin-only access, no storage names exposed), jeepney assignment history and double-assignment refusal, and persistence across a restart.
   - 1 scope test (Test H): scans the source for seat, capacity, vacancy, booking and reservation features. Only “not a reservation” statements are allowed.
-- **`npm run e2e`: 11 tests** in Chrome against the real server:
+- **`npm run e2e` (original suites): 11 tests** in Chrome against the real server:
   - **Admin forms** (`e2e/admin-forms.spec.ts`):
     - typing in Register Jeepney and Create Driver keeps focus and every character while live updates arrive every 250 ms;
     - register/edit jeepney with validation; create/edit driver, password reset, deactivate/reactivate;

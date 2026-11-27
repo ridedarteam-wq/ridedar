@@ -7,7 +7,7 @@
     "wcag21aa",
     "wcag22aa"
   ],
-  "at": "2026-11-27T08:54:48.553Z",
+  "at": "2026-11-27T13:02:03.171Z",
   "base": "http://localhost:5188",
   "results": [
     {
@@ -88,10 +88,24 @@
       "incomplete": [
         {
           "id": "color-contrast",
-          "nodes": 1
+          "nodes": 10
         }
       ],
-      "passes": 22
+      "passes": 24
+    },
+    {
+      "name": "Done Waiting confirmation dialog",
+      "url": "http://localhost:5188/app/tracking/TRP-2001",
+      "violations": [],
+      "incomplete": [],
+      "passes": 24
+    },
+    {
+      "name": "Commuter History",
+      "url": "http://localhost:5188/app/history",
+      "violations": [],
+      "incomplete": [],
+      "passes": 24
     },
     {
       "name": "Driver dashboard",

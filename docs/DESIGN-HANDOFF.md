@@ -92,7 +92,7 @@ Height 50 px. Label above, always visible (never placeholder-only). "(optional)"
 | Accent | Yellow fill, `brand-dark` text | The screen's key commuter action ("Select Route", "I'm Waiting") |
 | Secondary | `brand-light` fill, blue text | Supporting actions ("Edit", "Authorise substitute") |
 | Outline | White, grey border | Cancel / neutral |
-| Danger | #DC2626 fill, white | Destructive confirmations ("Cancel signal", "Delete") |
+| Danger | #DC2626 fill, white | Destructive confirmations ("Delete", "Deactivate account", "End authorisation") |
 | Ghost | Text only | Low-emphasis ("Remove record") |
 
 Loading state shows a spinner and disables the button. Primary action sits last (right) in dialog footers.
@@ -107,7 +107,7 @@ Loading state shows a spinner and disables the button. Primary action sits last 
 
 ### 3.4 Dialog (`Modal`)
 
-Bottom sheet on phones, centred card on desktop (md 448 / lg 576 / xl 672 px). Title + optional description, close button, scrollable body, sticky action bar. Focus moves into the dialog once on open, is trapped while open, returns to the trigger on close; Esc closes. Destructive or irreversible actions always ask first (cancel signal, replace signal, end authorisation, delete record, deactivate driver, log out).
+Bottom sheet on phones, centred card on desktop (md 448 / lg 576 / xl 672 px). Title + optional description, close button, scrollable body, sticky action bar. Focus moves into the dialog once on open, is trapped while open, returns to the trigger on close; Esc closes. Destructive or irreversible actions always ask first (Done Waiting, replace signal, end authorisation, delete record, deactivate driver, log out).
 
 ### 3.5 Navigation
 
@@ -125,7 +125,7 @@ Bottom sheet on phones, centred card on desktop (md 448 / lg 576 / xl 672 px). T
 | Position | Docked directly above the bottom navigation, on every commuter page except the waiting-details screen | same, for 3 minutes |
 | Source of truth | Server (survives navigation, Back, reload, other devices) | |
 
-Cancelled by the commuter → the bar disappears without an "ended" notice. One active request per commuter; switching jeepneys requires confirmation ("Replace your waiting signal?").
+Ended by the commuter with **Done Waiting** → the bar disappears without an "ended" notice (the record is in History). One active request per commuter; switching jeepneys requires confirmation ("Replace your waiting signal?").
 
 ### 3.7 Data tables (admin) — `TableWrap`
 
@@ -146,9 +146,10 @@ White rounded container, grey header row, 13 px text, row hover. Scrolls horizon
 | `/app/routes` → `/app/routes/:route` → `/app/routes/:route/:direction` | Select route → direction → active jeepneys | Card: unit, plate, driver name (current authorised driver), cooperative, status, GPS freshness |
 | `/app/track/:trip` | Track Trip | Map, ETA block, jeepney information, I'm Waiting, Trip Companion |
 | `/app/track/:trip/wait` | Confirm Location | What is shared, location check, disclaimer, confirm / replace |
-| `/app/tracking/:trip` | Waiting details | Map, status, cancel (confirmation) |
+| `/app/tracking/:trip` | Waiting details | Map; jeepney trip status (driver-controlled) and waiting-signal status shown separately; **Done Waiting** (confirmation) |
 | `/app/track/:trip/companion`, `/app/sharing` | Trip Companion | Share link for a trusted contact |
-| `/app/notifications`, `/app/profile` | Updates, Profile | |
+| `/app/notifications`, `/app/profile` | Updates, Profile | Profile has a **History** section (latest record + View History) |
+| `/app/history` | History | One card per waiting signal with its linked trip (§5.7) |
 | `/share/:token` | Trusted Contact view | No account; only the fields the commuter chose |
 
 ### 4.2 Driver (mobile)
@@ -192,7 +193,7 @@ White rounded container, grey header row, 13 px text, row hover. Scrolls horizon
 - Re-checked on every keystroke in **either** field; independent of the strength hint ("At least 8 characters with a letter and a number").
 
 ### 5.3 I'm Waiting (commuter ↔ driver)
-Select route → direction → jeepney → **I'm Waiting** → allow location → review (area, accuracy, distance from route) → **Confirm** → waiting details; the driver of that trip only gets "Commuter Waiting Nearby" and a map pin. Navigate anywhere → bar (§3.6). Another jeepney → notice + "Replace your waiting signal?" dialog (Keep waiting / Replace). Cancel → confirmation → pin removed. Trip ends or signal expires → "ended" notice.
+Select route → direction → jeepney → **I'm Waiting** → allow location → review (area, accuracy, distance from route) → **Confirm** → waiting details; the driver of that trip only gets "Commuter Waiting Nearby" and a map pin. Navigate anywhere → bar (§3.6). Another jeepney → notice + "Replace your waiting signal?" dialog (Keep waiting / Replace). **Done Waiting** → confirmation → only the signal ends, the pin is removed and the driver is told; the trip continues (§5.7). Trip ends or signal expires → "ended" notice.
 
 ### 5.4 Incoming jeepneys to LCC (admin)
 Row per **open inbound trip**: Jeepney + plate · current driver (+ Substitute tag) · cooperative + operator · origin + "Inbound → LCC Terminal" · status pill · ETA · latest GPS badge.
@@ -208,6 +209,22 @@ Dialog, four sections: **Vehicle information** (unit J-###, plate, route, servic
 From a jeepney record or driver profile → **Authorise substitute** dialog: jeepney, substitute (active drivers), read-only primary driver / cooperative / operator, start and end (default: now → end of today; max 31 days), reason → save. Result: substitute banner on the jeepney record, history row "Active now", *Substitute* tags in tables, notice on both drivers' dashboards. **End now** asks for confirmation and is refused while the substitute is on a trip.
 
 ---
+
+### 5.7 Done Waiting and History (commuter)
+
+The waiting signal and the jeepney trip have **separate lifecycles**:
+
+| | Statuses | Who changes it |
+|---|---|---|
+| Waiting signal | Active → **Completed (Done waiting)** / Expired / Ended when the trip ended / Replaced by another signal | The commuter (Done Waiting), the time limit, or the trip ending |
+| Jeepney trip | Not started (at origin) → **Active** → **Completed** (or Ended without completion if the driver cancels before departing) | The driver only |
+
+1. Waiting details → **Done Waiting** (primary button, under the active-signal card: "Ends only your waiting signal. The jeepney's trip continues.").
+2. Dialog **"Done waiting?"** — "Your waiting signal will be ended. The jeepney's trip will continue." — buttons **Continue Waiting** (outline) / **Done Waiting** (primary).
+3. On confirm: toast, return to the selected route's jeepney list, the bar disappears. The driver's pin disappears live and the driver receives "Commuter finished waiting". The trip, its driver and the admin's Active Trips are unchanged.
+4. **History card:** jeepney + plate, route and direction, date, driver of that trip, cooperative, waiting-signal status, signal sent/ended times, trip status, trip started/ended ("Still running" while active). Header note: "RideDar does not record whether you boarded." The word "Cancelled" is never used for Done Waiting.
+
+Screenshots: `hci/screenshots/after/6a`–`6f`.
 
 ## 6. Content guidelines
 

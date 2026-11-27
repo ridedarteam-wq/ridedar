@@ -88,6 +88,31 @@ if (!reset.ok) throw new Error('Reset endpoint unavailable: start the server wit
   await shot(page, '3b-after-navigating-to-home');
   await page.getByRole('link', { name: 'Routes' }).click();
   await shot(page, '3c-after-navigating-to-routes');
+  if (phase === 'after') {
+    // Done Waiting: ends only the waiting signal; the trip continues; History shows both.
+    await page.getByTestId('waiting-bar').getByRole('link').click();
+    await page.getByTestId('done-waiting').scrollIntoViewIfNeeded();
+    await shot(page, '6a-done-waiting-button');
+    await page.getByTestId('done-waiting').click();
+    await page.getByRole('dialog', { name: 'Done waiting?' }).waitFor();
+    await shot(page, '6b-done-waiting-confirmation');
+    await page.getByRole('dialog').getByRole('button', { name: 'Done Waiting' }).click();
+    await page.waitForURL(/\/app\/routes\/san-fernando\/outbound/);
+    await shot(page, '6c-after-done-waiting-route-list');
+    await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByRole('heading', { name: 'History' }).scrollIntoViewIfNeeded();
+    await shot(page, '6d-profile-history-section');
+    await page.goto(`${base}/app/history`);
+    await shot(page, '6e-history-trip-still-active');
+    // The DRIVER ends the trip (driver API, separate session); the commuter's History updates live.
+    const res = await fetch(`${base}/api/driver/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-ridedar-client': 'web' }, body: JSON.stringify({ login: 'DRV-014', password: 'driver123' }) });
+    const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const st = await (await fetch(`${base}/api/driver/state`, { headers: { cookie } })).json();
+    const trip = st.snapshot.trips.find((t) => t.driverId === 'DRV-014' && t.lifecycle === 'in_transit');
+    await fetch(`${base}/api/driver/trips/${trip.id}/end`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-ridedar-client': 'web', cookie }, body: '{}' });
+    await page.getByTestId('history-trip-status').first().getByText('Completed').waitFor();
+    await shot(page, '6f-history-after-driver-ended-trip');
+  }
   await ctx.close();
 }
 

@@ -56,6 +56,7 @@ Screenshots: `docs/hci/screenshots/before/`.
 - **One active request per commuter** (previously one per trip). Sending to another jeepney shows *"You are already waiting for J-014 … RideDar sends one waiting signal at a time"* and a confirmation dialog (*Keep waiting for J-014* / *Replace with J-021*). Replacement cancels the old signal and creates the new one **in one server transaction**; if the new one fails, nothing changes. Browsing other routes never cancels a request.
 - The driver side is unchanged and still correct: the assigned driver receives the notification and sees the pin; after cancel/replace the pin disappears.
 - Toasts on phones moved to the top so they never cover the bar.
+- **Done Waiting (later correction, §3.6):** the commuter ends the request with **Done Waiting**, which completes only the waiting signal; the trip continues.
 - Files: `src/components/commuter/WaitingBar.tsx`, `src/components/layout/MobileShell.tsx`, `src/pages/commuter/CommuterLayout.tsx`, `TripPages.tsx`, `RoutePages.tsx`, `createWaitingSignal` / `activeSignalForCommuter` in `rules.ts`, `server/app.ts`.
 
 ### 3.4 Admin: Incoming Jeepneys to LCC Terminal (replaces the large map)
@@ -75,13 +76,23 @@ Screenshots: `docs/hci/screenshots/before/`.
 - Schema v6 migration keeps all existing data. Fictional sample operators are attached only to sample units with `DEMO-` plates.
 - Files: `src/types/index.ts`, `src/data/seed.ts`, `src/data/migrations.ts`, `server/store.ts`, `server/scope.ts`, `server/app.ts`, `src/services/rules.ts`, `src/services/api.ts`, `src/pages/admin/AdminAssignments.tsx` (new), `AdminOperators.tsx` (new), `AdminFleet.tsx`, `AdminJeepneyRecord.tsx`, `AdminDriverProfile.tsx`, `AdminLayout.tsx`, `src/App.tsx`, `src/pages/driver/DriverPages.tsx`.
 
+### 3.6 Correction: "Done Waiting", separate trip lifecycle, commuter History
+
+- **Reported problem:** ending an "I'm Waiting" request seemed to cancel the jeepney's trip.
+- **Root cause found:** the commuter's action only changed the signal. The trips were ended by the evaluation-mode sample-trip job, which "restarted" sample jeepneys after their typical duration by marking the trip *cancelled* and closing every waiting signal on it, and which could not tell its own sample trips from a trip a person started.
+- **Fix:** the job now touches only trips it created (flagged, schema v7), never while a commuter is waiting for that trip, and records a finished sample trip as **Completed** (like the driver's End Trip), never cancelled.
+- **Separate lifecycles:** waiting signal *Active → Completed (Done waiting) / Expired / Ended when the trip ended*; trip *Not started → Active → Completed*, changed by the driver only. "Done Waiting" (`POST /api/commuter/waiting/:id/done`) changes the signal only, removes the driver's pin and notifies the driver.
+- **UI:** Done Waiting button + "Done waiting?" confirmation (Continue Waiting / Done Waiting); trip and signal statuses shown separately; Profile "Recent waiting signals" replaced by **History** and a History page that states RideDar does not record boarding.
+- Files: `src/services/rules.ts`, `src/data/seed.ts`, `src/data/migrations.ts`, `src/types/index.ts`, `server/app.ts`, `src/services/api.ts`, `src/lib/history.ts` (new), `src/pages/commuter/{TripPages,AccountPages,HistoryPage}.tsx`, `src/App.tsx`.
+- HCI principles: visibility of system status (two separate statuses), user control and freedom (Continue Waiting), match with the real world (finishing a wait is not cancelling a jeepney), error prevention (confirmation).
+
 ## 4. Testing evidence (actually run)
 
 | Check | Result |
 |---|---|
 | `npm run typecheck` / `npm run build` | Pass |
-| `npm test` (Vitest: rules, API on a real server + SQLite, scope scan) | **65 / 65 passed** (42 existing + 23 new) |
-| `npm run e2e` (Playwright, Chrome) | **17 / 17 passed** (11 existing + 6 new in `e2e/refinements.spec.ts`) |
+| `npm test` (Vitest: rules, API on a real server + SQLite, scope scan) | **69 / 69 passed** (42 original + 27 new) |
+| `npm run e2e` (Playwright, Chrome) | **18 / 18 passed** (11 original + 7 new in `e2e/refinements.spec.ts`, including the 24-step Done Waiting scenario) |
 | v5 → v6 migration on a copy of the real `ridedar.sqlite` | Pass: 13 users, 58 trips kept; 9 sample units linked |
 
 Mandatory tests from the brief → automated coverage:
@@ -95,7 +106,8 @@ Mandatory tests from the brief → automated coverage:
 | E Registration | e2e E + unit + API | operator/cooperative/driver/record linked by ID, wrong-cooperative operator refused, failed registration changes nothing |
 | F Driver profile | e2e F | jeepney, plate, cooperative, operator, current assignment |
 | G Substitute | e2e G + unit + API | primary blocked, substitute runs trip on own account, commuter card shows substitute, admin sees "Substitute", history keeps driver |
-| H Regression / a11y | all 17 e2e + audits below | focus kept while typing during live updates, responsive widths, Mapbox fallback, trip start/end, privacy |
+| Done Waiting (24 steps) | e2e "Done Waiting" + unit + API | signal Completed, pin removed live, driver notified, trip stays Active (driver, commuter, admin), History shows Completed / Active, driver ends trip → History shows Completed, never "Cancelled" |
+| H Regression / a11y | all 18 e2e + audits below | focus kept while typing during live updates, responsive widths, Mapbox fallback, trip start/end, privacy |
 
 Re-run the evidence: `scripts/hci-screenshots.mjs`, `scripts/hci-a11y-audit.mjs`, `scripts/hci-lighthouse.mjs` (instructions in each file; they reset a throwaway database).
 
@@ -129,7 +141,7 @@ Participants: 5–8 (commuters who ride from LCC; ideally 1–2 LCC staff for ta
 | 2 | Create an account. | Account created without a failed "passwords do not match" submit |
 | 3 | Tell the driver of J-014 that you are waiting (San Fernando, Outbound). | Signal sent |
 | 4 | Look at other routes, then show me your waiting request again. | Opens it from the bar |
-| 5 | Cancel your waiting signal. | Cancelled, can say it is gone |
+| 5 | You no longer need the jeepney. End your waiting request, then find it in your history. | Uses Done Waiting, can say the jeepney's trip continues, finds the record in History |
 | 6 | (Staff) A commuter asks whether a jeepney is coming from San Fernando. Answer. | Correct jeepney and ETA (or "unavailable") within 60 s |
 | 7 | (Staff) A complaint names plate DEMO-016. Find its operator and current driver. | Both correct |
 | 8 | (Staff) Driver of J-015 is sick today. Let Noel Rivera drive it. | Authorisation created with reason and period |
@@ -142,12 +154,12 @@ Task success rate = completed without help ÷ attempted × 100.
 
 ## 7. Accessibility evaluation — Lighthouse and axe (actually run)
 
-**axe-core 4 (WCAG 2.0/2.1/2.2 A + AA rules)** on 19 interactive states (error states, live match, waiting bar, admin dialogs) — `docs/hci/accessibility/axe-results.json`:
+**axe-core 4 (WCAG 2.0/2.1/2.2 A + AA rules)** on 21 interactive states (19 + the Done Waiting dialog and the History page added later) (error states, live match, waiting bar, admin dialogs) — `docs/hci/accessibility/axe-results.json`:
 
 | Run | Violations |
 |---|---|
 | First run | 15 rule hits on 11 states: colour contrast (white 85 % text on blue headers — pre-existing; brand-blue text on the yellow button — pre-existing; red-500 danger button — pre-existing; direction strip; new bar secondary text), label-in-name on the new bar, a non-focusable scrollable list in the map's text fallback |
-| After fixes | **0 violations on all 19 states** |
+| After fixes | **0 violations on all 21 states** |
 
 Fixes kept the palette: solid white on #0069D9 (5.1:1), #004085 text on #FFE600, danger #DC2626, a darker overlay for the direction strip.
 
@@ -163,7 +175,7 @@ Limits: run on the development server; automated tools detect only part of WCAG 
 
 ## 8. Before-and-after comparison
 
-Pairs in `docs/hci/screenshots/before/` and `after/` (same file names, same flows, captured by the same script). After-only: `5a2` (form lower sections), `5d` operators, `5e` search by plate, `5f` substitute dialog, `5g` jeepney record with active substitute.
+Pairs in `docs/hci/screenshots/before/` and `after/` (same file names, same flows, captured by the same script). After-only: `6a`–`6f` (Done Waiting button, confirmation, return to the route list, Profile History, History while the trip is still active, History after the driver ended the trip), `5a2` (form lower sections), `5d` operators, `5e` search by plate, `5f` substitute dialog, `5g` jeepney record with active substitute.
 
 ## 9. Final coded design / working prototype
 
@@ -183,7 +195,7 @@ These issues were identified from the brief and a heuristic review of the runnin
 
 ## 11. Appendix — changed and new files, remaining issues
 
-**New:** `src/components/commuter/WaitingBar.tsx`, `src/pages/admin/AdminAssignments.tsx`, `src/pages/admin/AdminOperators.tsx`, `src/services/refinements.test.ts`, `server/refinements.api.test.ts`, `e2e/refinements.spec.ts`, `scripts/hci-screenshots.mjs`, `scripts/hci-a11y-audit.mjs`, `scripts/hci-lighthouse.mjs`, `docs/hci/**`.
+**New:** `src/components/commuter/WaitingBar.tsx`, `src/pages/commuter/HistoryPage.tsx`, `src/lib/history.ts`, `src/pages/admin/AdminAssignments.tsx`, `src/pages/admin/AdminOperators.tsx`, `src/services/refinements.test.ts`, `server/refinements.api.test.ts`, `e2e/refinements.spec.ts`, `scripts/hci-screenshots.mjs`, `scripts/hci-a11y-audit.mjs`, `scripts/hci-lighthouse.mjs`, `docs/hci/**`.
 
 **Changed:** `src/types/index.ts`, `src/data/seed.ts`, `src/data/migrations.ts`, `src/services/rules.ts`, `src/services/api.ts`, `src/store/useStore.ts`, `src/lib/reports.ts`, `src/lib/records.ts`, `server/app.ts`, `server/scope.ts`, `server/store.ts`, `src/App.tsx`, `src/components/ui/index.tsx`, `src/components/ui/toast.tsx`, `src/components/auth/LoginForm.tsx`, `src/components/layout/MobileShell.tsx`, `src/components/commuter/parts.tsx`, `src/components/map/MapView.tsx`, `src/pages/commuter/{CommuterAuth,CommuterLayout,RoutePages,TripPages}.tsx`, `src/pages/driver/DriverPages.tsx`, `src/pages/admin/{AdminDashboard,AdminTrips,AdminFleet,AdminJeepneyRecord,AdminDriverProfile,AdminLayout}.tsx`, `src/pages/SharedTripPage.tsx`, `src/pages/General.tsx`, `e2e/admin-forms.spec.ts`, `e2e/ridedar.spec.ts` (wording/button updates only).
 
@@ -194,4 +206,4 @@ These issues were identified from the brief and a heuristic review of the runnin
 4. Scanned copies of vehicle records can be attached only from the jeepney record (metadata at registration).
 5. Which vehicle documents are legally required was not verified; none is marked mandatory.
 6. Drivers learn about a substitute authorisation via their in-app Updates and dashboard notice only (no SMS/push).
-7. Lighthouse ran against the development server; performance was not measured.
+7. Lighthouse ran against the development server; performance was not measured. The History page and Done Waiting dialog were added later and were checked with axe only (0 violations), not Lighthouse.

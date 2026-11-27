@@ -83,6 +83,14 @@ async function audit(page, name) {
   await audit(page, 'C. Routes with waiting bar');
   await page.getByRole('link', { name: 'Profile' }).click();
   await audit(page, 'C. Profile with waiting bar');
+  await page.getByTestId('waiting-bar').getByRole('link').click();
+  await page.getByTestId('done-waiting').click();
+  await page.getByRole('dialog', { name: 'Done waiting?' }).waitFor();
+  await audit(page, 'Done Waiting confirmation dialog');
+  await page.getByRole('dialog').getByRole('button', { name: 'Done Waiting' }).click();
+  await page.waitForURL(/\/app\/routes\//);
+  await page.goto(`${base}/app/history`);
+  await audit(page, 'Commuter History');
   await ctx.close();
 }
 
