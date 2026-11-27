@@ -817,5 +817,5 @@ Report which files you modified, what logic you corrected, and what functional t
 - Profile: "Recent waiting signals" replaced by **History**; new History page (`/app/history`) with one card per signal and its linked trip; states that RideDar does not record boarding.
 - Files: `src/types/index.ts`, `src/services/rules.ts`, `src/data/seed.ts`, `src/data/migrations.ts`, `server/app.ts`, `src/services/api.ts`, `src/lib/history.ts` (new), `src/pages/commuter/TripPages.tsx`, `src/pages/commuter/HistoryPage.tsx` (new), `src/pages/commuter/AccountPages.tsx`, `src/App.tsx`, tests.
 
-**Tests run:** 69/69 unit and API tests; the 24-step scenario as a Chrome end-to-end test (passed). The complete browser regression suite was started but stopped part-way, before it finished.
+**Tests run:** 69/69 unit and API tests; production build; the complete Chrome end-to-end suite, 18/18 passed (including the 24-step Done Waiting scenario and all earlier commuter, driver and admin flows).
 
