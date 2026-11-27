@@ -300,6 +300,8 @@ test('D: admin sees incoming jeepneys with estimates only from live GPS, and rec
   await expect(page.getByTestId('incoming-J-016')).toContainText('DEMO-016');
   await expect(page.getByTestId('incoming-J-016')).toContainText('Operator: Teodoro Belmonte');
   await expect(page.getByTestId('eta-J-016')).toContainText(/Arriving in \d+ min/);
+  await expect(page.getByTestId('incoming-J-016')).toContainText('Simulated GPS');
+  await expect(page.getByTestId('incoming-lcc')).not.toContainText('Live GPS'); // sample trips are simulated, never "live"
   // J-023 lost GPS 9 minutes ago: no invented arrival time.
   await expect(page.getByTestId('eta-J-023')).toContainText('ETA unavailable');
   await expect(page.getByTestId('eta-J-023')).toContainText('GPS unavailable');

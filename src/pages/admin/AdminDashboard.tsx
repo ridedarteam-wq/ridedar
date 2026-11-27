@@ -153,7 +153,7 @@ export function IncomingJeepneysTable({ rows, now }: { rows: IncomingJeepney[]; 
                 )}
               </td>
               <td>
-                <GpsBadge freshness={r.freshness} timestamp={r.lastGpsAt} now={now} />
+                <GpsBadge freshness={r.freshness} timestamp={r.lastGpsAt} now={now} simulated={r.simulated} />
               </td>
             </tr>
           );

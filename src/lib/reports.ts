@@ -158,6 +158,8 @@ export interface IncomingJeepney {
   status: TripDisplayStatus;
   freshness: GpsFreshness;
   lastGpsAt: number | null;
+  /** The position comes from the evaluation-mode simulator, not a device: never shown as "Live". */
+  simulated: boolean;
   eta: IncomingEta;
 }
 
@@ -209,6 +211,7 @@ export function incomingToLcc(db: DbView, now: number): IncomingJeepney[] {
         status,
         freshness,
         lastGpsAt: loc?.timestamp ?? null,
+        simulated: loc?.source === 'simulated',
         eta,
       };
     })

@@ -108,6 +108,7 @@ describe('D. incoming jeepneys to LCC (estimates) vs. recorded arrivals (facts)'
     expect(j016.originMunicipality).toBe('San Fernando');
     expect(j016.operatorName).toBe('Teodoro Belmonte');
     expect(j016.plateNumber).toBe('DEMO-016');
+    expect(j016.simulated).toBe(true); // shown as "Simulated GPS", never "Live GPS"
     // J-023's GPS was lost 9 minutes ago: never an invented time.
     const j023 = rows.find((r) => r.vehicleId === 'J-023')!;
     expect(j023.eta).toEqual({ kind: 'unavailable', reason: 'gps_unavailable' });
