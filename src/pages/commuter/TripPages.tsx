@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ClipboardCopy, HandMetal, Info, LocateFixed, MapPin, Share2, ShieldCheck, Signal, XCircle } from 'lucide-react';
+import { CheckCircle2, ClipboardCopy, HandMetal, Info, LocateFixed, MapPin, Share2, ShieldCheck, Signal } from 'lucide-react';
 import type { DbView, GPSLocation, WaitingSignal } from '../../types';
 import { BlueHeader, PageBody } from '../../components/layout/MobileShell';
 import { Button, Card, EmptyState, GpsBadge, KeyValue, LinkButton, Modal, Notice, Pill, TripStatusPill } from '../../components/ui';
@@ -19,6 +19,7 @@ import { formatDistance } from '../../lib/geo';
 import { serverNow } from '../../lib/clock';
 import { formatTime, timeAgo, timeUntil } from '../../lib/time';
 import { destinationName, directionShortLabel, isOpenTrip } from '../../lib/trips';
+import { tripStatusLabel, waitingStatusLabel } from '../../lib/history';
 
 export const WAITING_DISCLAIMER =
   '“I’m Waiting” only lets the driver of this jeepney know that a commuter is waiting along the route. It is not a reservation and does not guarantee pickup.';
@@ -408,9 +409,10 @@ export function TrackingPage() {
   const db = useDb();
   const user = useCurrentUser()!;
   const toast = useToast();
+  const navigate = useNavigate();
   const now = useNow(2000);
-  const [confirmCancel, setConfirmCancel] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
+  const [confirmDone, setConfirmDone] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const v = tripView(db, tripId, now);
   const sig = v ? latestSignal(db, user.id, v.trip.id) : undefined;
   const active = sig && sig.status === 'active' && sig.expiresAt > now ? sig : undefined;
@@ -419,15 +421,19 @@ export function TrackingPage() {
   const lines = useMemo(() => (v ? [routeLine(v.route)] : []), [v?.route]);
   if (!v) return <TripNotFound />;
 
-  const cancel = async () => {
+  /** Ends ONLY the commuter's waiting signal. The jeepney's trip continues under its driver. */
+  const doneWaiting = async () => {
     if (!active) return;
-    setCancelling(true);
-    const res = await api.commuter.cancelWaiting(active.id);
-    setCancelling(false);
-    setConfirmCancel(false);
-    if (res.ok) toast('Waiting signal cancelled. The driver no longer sees your pin.', 'success');
-    else toast(res.error, 'error');
+    setFinishing(true);
+    const res = await api.commuter.doneWaiting(active.id);
+    setFinishing(false);
+    setConfirmDone(false);
+    if (!res.ok) return toast(res.error, 'error');
+    toast(`Waiting signal completed. ${v.trip.vehicleId}’s trip continues. You can find it in History.`, 'success');
+    navigate(`/app/routes/${v.route.id}/${v.trip.direction}`);
   };
+  const sigStatus = sig ? waitingStatusLabel(sig, now) : null;
+  const tripStatus = tripStatusLabel(v.trip);
 
   return (
     <>
@@ -441,6 +447,12 @@ export function TrackingPage() {
             <p className="text-lg font-extrabold">{v.trip.vehicleId}</p>
             <TripStatusPill status={v.status} direction={v.trip.direction} />
           </div>
+          <KeyValue label="Driver">{v.driver?.fullName ?? 'Not available'}</KeyValue>
+          <KeyValue label="Jeepney trip (driver-controlled)">
+            <span data-testid="tracking-trip-status">
+              <Pill tone={tripStatus.tone}>{tripStatus.label}</Pill>
+            </span>
+          </KeyValue>
           <KeyValue label="Estimated arrival at destination">{v.eta ? `~${v.eta.minutes} min (${formatTime(now + v.eta.minutes * 60_000)})` : 'Unavailable'}</KeyValue>
           <KeyValue label="Last location update">
             <GpsBadge freshness={v.freshness} timestamp={v.location?.timestamp ?? null} now={now} simulated={v.location?.source === 'simulated'} />
@@ -455,14 +467,19 @@ export function TrackingPage() {
             <p className="mt-1 text-[13px] text-amber-900">
               Visible only to the driver of {v.trip.vehicleId}. {active.areaLabel} · sent {formatTime(active.createdAt)} · expires {timeUntil(active.expiresAt, now)}.
             </p>
-            <Button variant="outline" size="sm" className="mt-3" onClick={() => setConfirmCancel(true)}>
-              <XCircle className="size-4" aria-hidden /> Cancel waiting signal
+            <Button variant="primary" block className="mt-3" onClick={() => setConfirmDone(true)} data-testid="done-waiting">
+              <CheckCircle2 className="size-5" aria-hidden /> Done Waiting
             </Button>
+            <p className="mt-2 text-xs text-amber-900">Ends only your waiting signal. The jeepney’s trip continues.</p>
           </Card>
-        ) : sig ? (
-          <Notice tone="info" className="mb-3" title={`Waiting signal ${sig.status}`}>
-            {sig.closedReason ?? 'No longer active'}
-            {sig.closedAt ? ` · ${formatTime(sig.closedAt)}` : ''}.
+        ) : sig && sigStatus ? (
+          <Notice tone="info" className="mb-3" title={`Waiting signal: ${sigStatus.label}`}>
+            <span data-testid="tracking-signal-status">
+              {sig.status === 'completed' ? `You finished waiting at ${formatTime(sig.closedAt ?? sig.expiresAt)}. ${isOpenTrip(v.trip) ? 'The jeepney’s trip continues.' : ''}` : `${sig.closedReason ?? 'No longer active'}${sig.closedAt ? ` · ${formatTime(sig.closedAt)}` : ''}.`}
+            </span>{' '}
+            <Link className="font-bold underline" to="/app/history">
+              View History
+            </Link>
           </Notice>
         ) : null}
 
@@ -479,21 +496,22 @@ export function TrackingPage() {
         <p className="mt-4 text-xs text-muted">{WAITING_DISCLAIMER}</p>
       </PageBody>
       <Modal
-        open={confirmCancel}
-        onClose={() => setConfirmCancel(false)}
-        title="Cancel waiting signal?"
+        open={confirmDone}
+        onClose={() => setConfirmDone(false)}
+        title="Done waiting?"
         footer={
           <>
-            <Button variant="outline" size="sm" onClick={() => setConfirmCancel(false)}>
-              Keep waiting
+            <Button variant="outline" size="sm" onClick={() => setConfirmDone(false)}>
+              Continue Waiting
             </Button>
-            <Button variant="danger" size="sm" onClick={cancel} loading={cancelling}>
-              Cancel signal
+            <Button variant="primary" size="sm" onClick={doneWaiting} loading={finishing}>
+              Done Waiting
             </Button>
           </>
         }
       >
-        <p className="text-sm text-ink-2">Your pin will be removed from {v.trip.vehicleId}’s driver map.</p>
+        <p className="text-sm text-ink-2">Your waiting signal will be ended. The jeepney’s trip will continue.</p>
+        <p className="mt-2 text-xs text-muted">Your pin is removed from {v.trip.vehicleId}’s driver map and the driver is told you are no longer waiting.</p>
       </Modal>
     </>
   );

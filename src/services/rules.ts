@@ -359,7 +359,7 @@ function closeSignalsForTrip(db: AppDatabase, trip: Trip, now: number, reason: s
       pushUser(db, {
         userId: s.commuterId,
         kind: 'trip_update',
-        title: `Waiting signal closed — ${trip.vehicleId}`,
+        title: `Waiting signal ended — ${trip.vehicleId}`,
         body: `${reason}. Your waiting signal is no longer visible to the driver.`,
         tripId: trip.id,
         waitingSignalId: s.id,
@@ -538,13 +538,32 @@ export function createWaitingSignal(
   return ok(signal);
 }
 
-export function cancelWaitingSignal(db: AppDatabase, commuterId: string, signalId: string, now: number): Result<WaitingSignal> {
+/**
+ * "Done Waiting": the commuter ends THEIR waiting signal. This is the normal end of a signal and is
+ * recorded as `completed` (not cancelled). It changes the signal only: the trip, its status, its
+ * driver and its history are never touched here — the driver alone ends the trip (endTrip).
+ * The driver is told that this commuter is no longer waiting; the map pin disappears because the
+ * driver's map shows active signals only.
+ */
+export function completeWaitingSignal(db: AppDatabase, commuterId: string, signalId: string, now: number): Result<WaitingSignal> {
   const s = db.waitingSignals.find((w) => w.id === signalId && w.commuterId === commuterId);
-  if (!s) return fail('Waiting signal not found.');
-  if (s.status !== 'active') return fail('This waiting signal is no longer active.');
-  s.status = 'cancelled';
+  if (!s) return fail('Waiting signal not found.', 'not_found');
+  if (s.status !== 'active' || s.expiresAt <= now) return fail('This waiting signal has already ended.', 'state');
+  s.status = 'completed';
   s.closedAt = now;
-  s.closedReason = 'Cancelled by commuter';
+  s.closedReason = 'Done waiting';
+  const driver = db.drivers.find((d) => d.id === s.driverId);
+  if (driver) {
+    pushUser(db, {
+      userId: driver.userId,
+      kind: 'trip_update',
+      title: 'Commuter finished waiting',
+      body: `A commuter (${s.areaLabel}) is no longer waiting. Their pin was removed from your map. Your trip continues.`,
+      tripId: s.tripId,
+      waitingSignalId: s.id,
+      createdAt: now,
+    });
+  }
   return ok(s);
 }
 

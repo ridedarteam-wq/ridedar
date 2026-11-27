@@ -186,16 +186,109 @@ test('C: the waiting request stays visible across pages and reloads, reopens, is
 
   // Cancel from the details screen → the bar disappears everywhere.
   await bar.getByRole('link').click();
-  await commuter.getByRole('button', { name: /Cancel waiting signal/ }).click();
-  await commuter.getByRole('dialog').getByRole('button', { name: 'Cancel signal' }).click();
-  await expect(commuter.getByText('Waiting signal cancelled', { exact: true })).toBeVisible();
+  await commuter.getByTestId('done-waiting').click();
+  await commuter.getByRole('dialog', { name: 'Done waiting?' }).getByRole('button', { name: 'Done Waiting' }).click();
+  await expect(commuter).toHaveURL(/\/app\/routes\/san-fernando\/(outbound|inbound)$/);
   await commuter.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Home' }).click();
   await expect(bar).toHaveCount(0);
-  await expect(commuter.getByTestId('waiting-bar-ended')).toHaveCount(0); // the commuter cancelled it: no "ended" notice
+  await expect(commuter.getByTestId('waiting-bar-ended')).toHaveCount(0); // the commuter ended it with Done Waiting: no "ended" notice
 
   expect(errors, errors.join('\n')).toEqual([]);
   await adminApi.dispose();
   await context.close();
+});
+
+test('Done Waiting: ends only the waiting signal; the driver’s trip continues until the driver ends it; History shows both', async ({ browser }) => {
+  const errors: string[] = [];
+  // 1–5: commuter signs in, picks San Fernando → Outbound → J-014, allows location, sends I'm Waiting.
+  const cCtx = await browser.newContext({ geolocation: PINAMASAGAN, permissions: ['geolocation'], viewport: { width: 390, height: 844 } });
+  const commuter = await cCtx.newPage();
+  watchErrors(commuter, errors);
+  await login(commuter, '/login', 'commuter@ridedar.demo', 'commuter123');
+  await commuter.goto('/app/routes/san-fernando/outbound');
+  await commuter.getByTestId('jeepney-card-J-014').getByRole('link', { name: 'Track Trip' }).click();
+  await commuter.getByRole('link', { name: /I’m Waiting/ }).click();
+  await commuter.getByRole('button', { name: /Allow location & continue/ }).click();
+  await commuter.getByRole('button', { name: /Confirm — I’m Waiting for J-014/ }).click();
+  await expect(commuter).toHaveURL(/\/app\/tracking\//);
+  const trackingUrl = commuter.url();
+  await expect(commuter.getByTestId('waiting-active')).toBeVisible();
+
+  // 6–7: the driver sees the pin; the trip is active.
+  const dCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const driver = await dCtx.newPage();
+  watchErrors(driver, errors);
+  await login(driver, '/driver/login', 'DRV-014', 'driver123');
+  await driver.goto('/driver/trip');
+  await expect(driver.getByTestId('driver-waiting-count')).toHaveText('2'); // ours + the sample commuter
+  await expect(driver.getByTestId('driver-waiting-list')).toContainText('Near Pinamasagan, San Fernando');
+  await expect(commuter.getByTestId('tracking-trip-status')).toHaveText('Active');
+
+  // 8–10: navigate away, the bar stays, reopen the request from it.
+  await commuter.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Routes' }).click();
+  const bar = commuter.getByTestId('waiting-bar');
+  await expect(bar).toContainText('Waiting for J-014');
+  await bar.getByRole('link').click();
+  await expect(commuter).toHaveURL(trackingUrl);
+
+  // 11–12: Done Waiting, with a confirmation that offers to continue waiting.
+  await commuter.getByTestId('done-waiting').click();
+  const dlg = commuter.getByRole('dialog', { name: 'Done waiting?' });
+  await expect(dlg).toContainText('Your waiting signal will be ended. The jeepney’s trip will continue.');
+  await dlg.getByRole('button', { name: 'Continue Waiting' }).click();
+  await expect(commuter.getByTestId('waiting-active')).toBeVisible(); // nothing changed
+  await commuter.getByTestId('done-waiting').click();
+  await commuter.getByRole('dialog', { name: 'Done waiting?' }).getByRole('button', { name: 'Done Waiting' }).click();
+  // Back to the selected route screen; the bar is gone.
+  await expect(commuter).toHaveURL(/\/app\/routes\/san-fernando\/outbound$/);
+  await expect(bar).toHaveCount(0);
+
+  // 14: the pin leaves the driver's map live, and the driver is told.
+  await expect(driver.getByTestId('driver-waiting-count')).toHaveText('1');
+  await expect(driver.getByTestId('driver-waiting-list')).not.toContainText('Pinamasagan');
+  // 15–16: the driver's trip is still running; J-014 is still listed for commuters.
+  await expect(driver.getByTestId('open-end-trip')).toBeVisible();
+  await expect(commuter.getByTestId('jeepney-card-J-014')).toBeVisible();
+  await commuter.goto(trackingUrl);
+  await expect(commuter.getByTestId('tracking-trip-status')).toHaveText('Active');
+  await expect(commuter.getByTestId('tracking-signal-status')).toContainText('The jeepney’s trip continues');
+
+  // The administrator still sees the trip as active.
+  const aCtx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  const admin = await aCtx.newPage();
+  watchErrors(admin, errors);
+  await login(admin, '/admin/login', 'admin', 'admin123');
+  await admin.goto('/admin/active-trips');
+  await expect(admin.getByTestId('admin-active-trips')).toContainText('J-014');
+
+  // 13, 17, 23: History — waiting signal Completed, trip still Active, nothing "Cancelled".
+  await commuter.goto('/app/profile');
+  await expect(commuter.getByRole('heading', { name: 'History' })).toBeVisible();
+  await commuter.getByRole('link', { name: /View History/ }).click();
+  await expect(commuter).toHaveURL(/\/app\/history$/);
+  const card = commuter.getByTestId('commuter-history').locator('li').first();
+  await expect(card).toContainText('J-014');
+  await expect(card).toContainText('Joelan Simp Dalangin');
+  await expect(card.getByTestId('history-signal-status')).toHaveText('Completed (Done waiting)');
+  await expect(card.getByTestId('history-trip-status')).toHaveText('Active');
+  await expect(card).toContainText('Still running');
+
+  // 18–20: the DRIVER ends the actual trip.
+  await driver.getByTestId('open-end-trip').click();
+  await driver.getByTestId('confirm-end-trip').click();
+  await expect(driver).toHaveURL(/\/driver\/summary$/);
+
+  // 21–22, 24: history updates live; the trip is Completed; the signal is still Completed, not Cancelled.
+  await expect(card.getByTestId('history-trip-status')).toHaveText('Completed');
+  await expect(card.getByTestId('history-signal-status')).toHaveText('Completed (Done waiting)');
+  await expect(commuter.getByTestId('commuter-history')).not.toContainText('Cancelled');
+  await expect(commuter.getByText('RideDar does not record whether you boarded.', { exact: false })).toBeVisible();
+  await expect(admin.getByTestId('admin-active-trips')).not.toContainText('J-014');
+  await admin.goto('/admin/trip-history');
+  await expect(admin.getByTestId('admin-trip-history').locator('tr').first()).toContainText('J-014');
+
+  expect(errors, errors.join('\n')).toEqual([]);
+  await Promise.all([cCtx.close(), dCtx.close(), aCtx.close()]);
 });
 
 test('D: admin sees incoming jeepneys with estimates only from live GPS, and recorded arrivals as elapsed time', async ({ page }) => {

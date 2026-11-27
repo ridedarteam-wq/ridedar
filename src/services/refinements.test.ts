@@ -6,7 +6,8 @@
  *  - jeepney operators, primary drivers, substitute authorisations and record search.
  */
 import { describe, expect, it } from 'vitest';
-import { createSeedDatabase, SAMPLE_RELIEF_DRIVER, SCHEMA_VERSION } from '../data/seed';
+import { createSeedDatabase, refreshSampleTrips, SAMPLE_RELIEF_DRIVER, SCHEMA_VERSION } from '../data/seed';
+import { commuterHistory, tripStatusLabel, waitingStatusLabel } from '../lib/history';
 import { migrateDatabase } from '../data/migrations';
 import { pointAlong } from '../lib/geo';
 import { incomingToLcc, lccArrivals } from '../lib/reports';
@@ -17,6 +18,8 @@ import type { AppDatabase, LngLat } from '../types';
 import {
   activateTrip,
   activeSignalForCommuter,
+  activeSignalsForTrip,
+  completeWaitingSignal,
   assignPrimaryDriver,
   authorizationStatus,
   createDriverAuthorization,
@@ -250,6 +253,73 @@ describe('G. temporary substitute drivers', () => {
     const a = authorize(db, { endsAt: NOW + HOUR });
     expect(a.ok).toBe(true);
     expect(currentAuthorizedDriver(db, 'J-015', NOW + 2 * HOUR).driver?.id).toBe('DRV-015');
+  });
+});
+
+describe('Done Waiting: the waiting signal and the trip have separate lifecycles', () => {
+  it('completes only the signal; the trip stays active until the driver ends it', () => {
+    const db = fresh();
+    const trip = db.trips.find((t) => t.vehicleId === 'J-014' && t.lifecycle === 'in_transit')!;
+    const sent = createWaitingSignal(db, { commuterId: 'U-COM-1', tripId: trip.id, coordinates: pointOn(db, 'san-fernando', 'outbound', 0.8), accuracy: 20, locationSource: 'device' }, NOW, SIM);
+    expect(sent.ok).toBe(true);
+    if (!sent.ok) return;
+    const before = structuredClone(db.trips.find((t) => t.id === trip.id));
+
+    const done = completeWaitingSignal(db, 'U-COM-1', sent.value.id, NOW + 5 * MINUTE);
+    expect(done.ok).toBe(true);
+    const sig = db.waitingSignals.find((w) => w.id === sent.value.id)!;
+    expect(sig.status).toBe('completed');
+    expect(sig.closedAt).toBe(NOW + 5 * MINUTE);
+    // The trip record is byte-for-byte unchanged.
+    expect(db.trips.find((t) => t.id === trip.id)).toEqual(before);
+    // The pin leaves the driver's map; the driver is told.
+    expect(activeSignalsForTrip(db, trip.id, NOW + 5 * MINUTE).some((w) => w.id === sig.id)).toBe(false);
+    expect(db.userNotifications.find((n) => n.userId === 'U-DRV-014' && n.waitingSignalId === sig.id && n.title === 'Commuter finished waiting')).toBeTruthy();
+    // Cannot be "done" twice; labels never say Cancelled.
+    expect(completeWaitingSignal(db, 'U-COM-1', sig.id, NOW + 6 * MINUTE).ok).toBe(false);
+    expect(waitingStatusLabel(sig, NOW + 6 * MINUTE).label).toBe('Completed (Done waiting)');
+    expect(tripStatusLabel(db.trips.find((t) => t.id === trip.id)).label).toBe('Active');
+
+    // Later the DRIVER ends the trip: trip Completed; the commuter's completed signal is not rewritten.
+    expect(endTrip(db, 'DRV-014', trip.id, NOW + 30 * MINUTE).ok).toBe(true);
+    expect(db.trips.find((t) => t.id === trip.id)).toMatchObject({ lifecycle: 'completed', endedAt: NOW + 30 * MINUTE });
+    expect(sig.status).toBe('completed');
+    const item = commuterHistory(db, 'U-COM-1').find((h) => h.signal.id === sig.id)!;
+    expect(item.driver?.fullName).toBe('Joelan Simp Dalangin');
+    expect(tripStatusLabel(item.trip).label).toBe('Completed');
+  });
+
+  it('only the signal owner can finish it', () => {
+    const db = fresh();
+    const sampleSignal = db.waitingSignals.find((w) => w.commuterId === 'U-COM-2' && w.status === 'active')!;
+    expect(completeWaitingSignal(db, 'U-COM-1', sampleSignal.id, NOW).ok).toBe(false);
+    expect(sampleSignal.status).toBe('active');
+  });
+});
+
+describe('root cause: background sample trips never end a trip someone else controls', () => {
+  it('leaves a trip a person started alone, even long after its typical duration', () => {
+    const db = fresh();
+    const open = db.trips.find((t) => t.vehicleId === 'J-014' && t.lifecycle === 'in_transit')!;
+    open.sample = false; // as if DRV-014 had started it from the driver app
+    refreshSampleTrips(db, NOW + 3 * HOUR, 'stale');
+    expect(open.lifecycle).toBe('in_transit');
+  });
+
+  it('does not end a sample trip while a commuter is waiting for it, and later COMPLETES it (never cancels)', () => {
+    const db = fresh();
+    const open = db.trips.find((t) => t.vehicleId === 'J-014' && t.lifecycle === 'in_transit')!;
+    const late = NOW + 60 * MINUTE; // past 45 + 3 min
+    const sent = createWaitingSignal(db, { commuterId: 'U-COM-1', tripId: open.id, coordinates: pointOn(db, 'san-fernando', 'outbound', 0.999), accuracy: 20, locationSource: 'device' }, late - 1000, { allowSimulatedLocation: true });
+    // (the simulated jeepney is at the end of the route, so the signal may be refused as "passed";
+    // force an active signal to model a commuter who sent one earlier)
+    if (!sent.ok) db.waitingSignals.push({ ...db.waitingSignals[0], id: 'WS-T', commuterId: 'U-COM-1', tripId: open.id, status: 'active', expiresAt: late + 10 * MINUTE });
+    refreshSampleTrips(db, late, 'stale');
+    expect(open.lifecycle).toBe('in_transit');
+    for (const w of db.waitingSignals) if (w.tripId === open.id && w.status === 'active') w.expiresAt = late; // signals expire
+    refreshSampleTrips(db, late + MINUTE, 'stale');
+    expect(open.lifecycle).toBe('completed');
+    expect(db.trips.some((t) => t.vehicleId === 'J-014' && t.lifecycle === 'cancelled')).toBe(false);
   });
 });
 

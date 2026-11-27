@@ -29,10 +29,11 @@ import type {
   VehicleOperator,
 } from '../types';
 import { newId } from '../lib/ids';
+import { endTrip } from '../services/rules';
 import { pointAlong } from '../lib/geo';
 import { HOUR, MINUTE } from '../lib/time';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** Sample (evaluation) accounts. Documented in the README; never shown in the interface. */
 export const SAMPLE_CREDENTIALS = {
@@ -334,7 +335,7 @@ function sampleOpenTrips(routes: Route[], now: number, idFor: (n: number) => str
     lifecycle: startAgo == null ? 'available' : 'in_transit',
     activatedAt: now - (startAgo ?? 0) - 5 * MINUTE,
     startedAt: startAgo == null ? null : now - startAgo,
-    endedAt: null, gpsMode: 'simulated', lastLocation: null,
+    endedAt: null, gpsMode: 'simulated', lastLocation: null, sample: true,
   });
   // J-023: GPS lost 9 minutes ago — must be shown as GPS Unavailable, never as live.
   const minPath = [...routes.find((r) => r.id === 'minalabac')!.geometry.coordinates].reverse();
@@ -344,7 +345,7 @@ function sampleOpenTrips(routes: Route[], now: number, idFor: (n: number) => str
     live(3, 'DRV-021', 'J-021', 'minalabac', 'min-main', 'outbound', null),
     {
       id: idFor(4), vehicleId: 'J-023', driverId: 'DRV-023', routeId: 'minalabac', variantId: 'min-bagolatao', direction: 'inbound',
-      lifecycle: 'in_transit', activatedAt: now - 30 * MINUTE, startedAt: now - 25 * MINUTE, endedAt: null, gpsMode: null,
+      lifecycle: 'in_transit', activatedAt: now - 30 * MINUTE, startedAt: now - 25 * MINUTE, endedAt: null, gpsMode: null, sample: true,
       lastLocation: { coordinates: pointAlong(minPath, 0.4), accuracy: 30, timestamp: now - 9 * MINUTE, source: 'simulated' },
     },
     live(5, 'DRV-017', 'J-017', 'pasacao', 'pas-main', 'inbound', 55 * MINUTE),
@@ -376,7 +377,9 @@ function sampleDriverAlert(id: string, tripId: string, signalId: string, now: nu
  *             route's typical duration (they would otherwise sit at the destination forever).
  * - 'startup' (server start): 'stale' plus sample jeepneys that have no open trip.
  *
- * Replaced trips are closed as cancelled together with their waiting signals and share links.
+ * Only trips created here (`sample: true`) are touched, never while a commuter is waiting for them.
+ * A finished sample trip is COMPLETED (as the driver's End Trip would); only the administrator's
+ * explicit restart tool ('all') stops sample trips early.
  * Returns the number of trips created.
  */
 export function refreshSampleTrips(db: AppDatabase, now: number, mode: 'all' | 'stale' | 'startup'): number {
@@ -393,21 +396,32 @@ export function refreshSampleTrips(db: AppDatabase, now: number, mode: 'all' | '
     if ((db.driverAuthorizations ?? []).some((a) => a.vehicleId === tpl.vehicleId && a.revokedAt === null && a.startsAt <= now && a.endsAt > now)) continue;
     const route = db.routes.find((r) => r.id === tpl.routeId)!;
     const open = db.trips.find((t) => t.vehicleId === tpl.vehicleId && (t.lifecycle === 'available' || t.lifecycle === 'in_transit'));
+    // A trip a PERSON started (signed in as the driver) is controlled by that driver alone.
+    if (open && !open.sample) continue;
     const stale = open?.startedAt != null && now - open.startedAt > (route.typicalDurationMin + 3) * MINUTE;
-    const shouldReplace = mode === 'all' || stale || (mode === 'startup' && !open);
+    // Never end a sample trip while a commuter is waiting for it: their signal is theirs to finish.
+    const someoneWaiting = !!open && db.waitingSignals.some((w) => w.tripId === open.id && w.status === 'active' && w.expiresAt > now);
+    const shouldReplace = mode === 'all' || (stale && !someoneWaiting) || (mode === 'startup' && !open);
     if (!shouldReplace) continue;
     if (open) {
-      open.lifecycle = 'cancelled';
-      open.endedAt = now;
-      open.gpsMode = null;
-      for (const w of db.waitingSignals) {
-        if (w.tripId === open.id && w.status === 'active') {
-          w.status = 'closed';
-          w.closedAt = now;
-          w.closedReason = 'Sample trip restarted';
+      if (mode !== 'all' && open.lifecycle === 'in_transit') {
+        // The simulated jeepney reached its destination: complete it exactly like the driver's
+        // End Trip (status Completed, end time, LCC arrival for inbound). Never "cancelled".
+        endTrip(db, open.driverId, open.id, now);
+      } else {
+        // Administrator's explicit "Restart sample trips" tool (evaluation only).
+        open.lifecycle = 'cancelled';
+        open.endedAt = now;
+        open.gpsMode = null;
+        for (const w of db.waitingSignals) {
+          if (w.tripId === open.id && w.status === 'active') {
+            w.status = 'closed';
+            w.closedAt = now;
+            w.closedReason = 'Sample trip restarted by the administrator';
+          }
         }
+        for (const sh of db.shares) if (sh.tripId === open.id && sh.status === 'active') sh.status = 'expired';
       }
-      for (const sh of db.shares) if (sh.tripId === open.id && sh.status === 'active') sh.status = 'expired';
     }
     db.trips.push(tpl);
     driver.dutyStatus = 'on_duty';

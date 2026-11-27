@@ -9,6 +9,7 @@ This file records the prompts given to AI tools while building RideDar, what eac
 | 1. Initial application build | *(to be completed by the group member who built it — see Part 1)* | Group member | Working app: commuter, driver and admin roles, server, database, tests |
 | 2. HCI final refinements | Claude Code (Claude Opus 5.5) in VS Code, 27 Nov 2026 | Francheska | The five refinements, tests, audits, report (Part 2) |
 | 3. Learning, deployment and submission help | Claude Code (Claude Opus 5.5) in VS Code, 27 Nov 2026 | Francheska | Explanations, study guide, design handoff, GitHub setup (Part 3) |
+| 4. "Done Waiting" correction | Claude Code (Claude Opus 5.5) in VS Code, 27 Nov 2026 | Francheska | Separate waiting-signal and trip lifecycles, root-cause fix, commuter History (Part 4) |
 
 ---
 
@@ -546,3 +547,275 @@ Do not simply explain the code changes. Implement them directly in the existing 
 | 3.4 | "can i ask, what do you will be the hard to explain during our presentation?" | List of likely difficult questions with suggested honest answers |
 | 3.5 | "then can you help me to have explanation for this and help me study this system …" | Study guide (architecture, one feature traced end to end, self-check questions) |
 | 3.6 | "also can you help how can i put this code to github" (with the semi-final submission requirements) | This file, [`DESIGN-HANDOFF.md`](DESIGN-HANDOFF.md), deployment configuration ([`render.yaml`](../render.yaml)) and the Git repository setup |
+| 3.7 | "where is the vs code terminal" | How to open the terminal (Ctrl + `) |
+
+---
+
+## Part 4 — "Done Waiting" workflow, trip lifecycle and commuter history (27 Nov 2026)
+
+### Prompt 4.1 — RideDar frontend correction
+
+**Full prompt as given:**
+
+<details>
+<summary>Show the full prompt</summary>
+
+```text
+RIDEDAR FRONTEND CORRECTION — "DONE WAITING" WORKFLOW, TRIP LIFECYCLE, AND COMMUTER HISTORY
+
+Act as a Senior React/TypeScript Developer and Full-Stack Engineer. I need you to fix the existing RideDar application, specifically the commuter's "I'm Waiting" workflow, trip status handling, and commuter history.
+
+Do not redesign the entire application. Preserve our existing layout, colors, components, and functionality. Focus on fixing the incorrect behavior and making the flow smooth, logical, and functional.
+
+## 1. FIX THE "I'M WAITING" WORKFLOW
+
+### Current problem
+When the commuter cancels or closes their "I'm Waiting" request, it seems to cancel the actual jeepney trip as well.
+This is incorrect.
+The commuter's waiting signal and the driver's actual trip must be two separate processes with independent statuses.
+The commuter must not be able to cancel, terminate, or change the status of the driver's trip by ending their own waiting signal.
+
+### Required workflow
+Step 1 — Commuter selects a jeepney
+The commuter chooses a route, direction (Inbound or Outbound), and an active jeepney.
+The commuter can click "I'm Waiting" only for an eligible active jeepney.
+
+Step 2 — Location permission
+The commuter must enable and grant location permission before sending the waiting signal.
+If permission is unavailable, do not send an inaccurate waiting location.
+
+Step 3 — Send waiting signal
+When the commuter confirms "I'm Waiting":
+- Create an active waiting signal associated with the commuter, selected jeepney, active driver, and actual trip ID.
+- Notify the appropriate driver.
+- Display the commuter's waiting location on the driver's map.
+- Display a clear active waiting status on the commuter's screen.
+
+Step 4 — Commuter is finished waiting
+Replace the confusing cancellation action with a clearly visible button:
+DONE WAITING
+When the commuter clicks "Done Waiting":
+- End only the commuter's waiting signal.
+- Remove or update the waiting location marker on the driver's map.
+- Notify the driver that the commuter's waiting signal has ended.
+- Update the waiting signal's status to Completed or Done Waiting, not Cancelled.
+- Do NOT end the driver's trip.
+- Do NOT cancel the driver's trip.
+- Do NOT change the driver's active trip status.
+- Do NOT remove the jeepney from the active route.
+- Do NOT change the driver's trip history.
+- Do NOT mark the actual jeepney trip as cancelled.
+
+Show a confirmation dialog before completing the waiting signal if appropriate.
+Example:
+Done waiting?
+Your waiting signal will be ended. The jeepney's trip will continue.
+Buttons:
+- Continue Waiting
+- Done Waiting
+
+After confirming, return the commuter to the appropriate commuter page or selected route screen while preserving normal navigation.
+
+## 2. THE DRIVER'S TRIP MUST CONTINUE INDEPENDENTLY
+The driver controls the actual trip lifecycle.
+The driver must still be able to:
+- Start Trip.
+- View their current location using Mapbox.
+- Receive active waiting signals.
+- View waiting commuter pins.
+- See waiting signal updates.
+- Continue operating the jeepney after a commuter finishes waiting.
+- End Trip when the actual driver decides the trip is finished.
+
+When a commuter clicks "Done Waiting," the driver's trip remains ACTIVE until the driver explicitly ends it.
+
+### Driver trip lifecycle
+Not Started → Active Trip → End Trip → Completed Trip
+A commuter's waiting signal must never directly change this lifecycle.
+
+When the driver ends the actual trip:
+- Set the driver's trip status to Completed.
+- Record the actual trip-ending timestamp.
+- Update the appropriate commuter trip/activity history where the commuter's waiting activity is linked to that trip.
+- Update administrator monitoring and trip records.
+- Ensure completed records are not labeled Cancelled.
+
+## 3. SEPARATE WAITING SIGNAL STATUS FROM TRIP STATUS
+Refactor the data model and logic if necessary.
+Do not use the same status field for both the waiting request and the actual driver trip.
+
+### Waiting signal status
+Use an appropriate independent lifecycle such as:
+- Active
+- Completed (Done Waiting)
+- Expired (only when the system's actual expiration rule applies)
+If the system already supports cancellation for a legitimate reason, keep cancellation of the waiting signal separate from the driver's trip status. Do not use cancellation as the normal action for a commuter who is finished waiting.
+
+### Driver trip status
+- Not Started
+- Active
+- Completed
+Use the existing status architecture if it is already correct, but ensure waiting signal changes cannot incorrectly mutate trip records.
+
+### Suggested data relationships
+A waiting signal should reference:
+- Waiting Signal ID
+- Commuter ID
+- Driver ID at the time of the signal
+- Jeepney ID
+- Trip ID
+- Route
+- Direction
+- Waiting Location
+- Created At
+- Completed At
+- Waiting Signal Status
+
+A driver trip should separately reference:
+- Trip ID
+- Driver ID
+- Jeepney ID
+- Route
+- Direction
+- Start Time
+- End Time
+- Trip Status
+
+Use proper database relationships and backend logic rather than just changing the frontend display.
+Preserve historical driver and jeepney information for completed records.
+
+## 4. COMMUTER SETTINGS — REPLACE "RECENT WAITING SIGNALS" WITH "HISTORY"
+In the commuter's Settings/Profile area, replace the existing section or label:
+Recent Waiting Signals
+with:
+History
+This should be a proper commuter activity/trip history page or section, not simply a list of active waiting requests.
+
+### History page design
+Use a clean, mobile-friendly layout consistent with RideDar.
+Each history record should display appropriate available information:
+- Jeepney Number
+- Plate Number
+- Driver Name at the time of the trip
+- Cooperative
+- Route
+- Inbound or Outbound
+- Waiting Signal Date
+- Waiting Signal Time
+- Actual Trip Start Time, if available
+- Actual Trip End Time, if available
+- Waiting Signal Status
+- Trip Status, where applicable
+
+Use a simple history card.
+Example:
+J-014
+San Fernando → Naga City
+Driver: Juan Dela Cruz
+Waiting Signal: Completed
+Trip Status: Completed
+Date: November 27, 2026
+
+Do not use the word Cancelled for a normal waiting signal that was properly ended through the "Done Waiting" action.
+
+### History logic
+- Completed waiting signals should be stored and visible in the commuter's history.
+- If a waiting signal is ended through "Done Waiting," display it as completed, not cancelled.
+- If the associated driver trip is still active, do not falsely mark the driver's trip as completed.
+- When the driver eventually ends the trip, update the linked trip record and relevant history information.
+- Do not automatically assume the commuter boarded the jeepney merely because they clicked "Done Waiting."
+- Distinguish waiting signal completion from actual trip completion if the system cannot verify that the commuter boarded.
+- Keep historical records instead of deleting them.
+- Do not show an active waiting request as completed before it is actually ended.
+
+## 5. PERSISTENT MINIMIZED WAITING BAR
+Preserve our previous requirement for the minimized "I'm Waiting" bar.
+While a waiting signal is active:
+- The bar remains visible when the commuter navigates between commuter pages.
+- The commuter can reopen the active waiting screen.
+- The commuter can access the "Done Waiting" action.
+- The waiting signal must not disappear just because the user navigates elsewhere.
+- After "Done Waiting" is confirmed, the bar should disappear because the waiting signal is no longer active.
+- The completed waiting record should be accessible through History.
+Do not lose the waiting signal state during navigation or refresh if the system supports persistence through its backend.
+
+## 6. ADMINISTRATOR AND DRIVER REGRESSION CHECK
+Make sure the correction does not break:
+- Driver's active trips.
+- Driver's Mapbox map.
+- Driver's waiting commuter pins.
+- Commuter route selection.
+- Inbound and Outbound route viewing.
+- Current driver name display.
+- Administrator active trip monitoring.
+- LCC terminal ETA monitoring.
+- Completed trip records.
+- Cooperative reports.
+- Commuter History.
+The administrator must still see actual driver trips as Active until the driver ends them.
+The driver's completed trip records must not be affected by a commuter completing their waiting signal.
+
+## 7. FUNCTIONAL TESTING — TEST THE ACTUAL FLOW
+Test this scenario from start to finish:
+1. Log in as a commuter.
+2. Select a route and direction.
+3. Select an active jeepney.
+4. Enable location.
+5. Submit "I'm Waiting."
+6. Verify the waiting signal appears on the driver's map.
+7. Verify the driver trip is still Active.
+8. Navigate to another commuter page.
+9. Verify the minimized waiting bar is still visible.
+10. Reopen the waiting screen.
+11. Click "Done Waiting."
+12. Confirm the action.
+13. Verify the waiting signal is Completed.
+14. Verify the waiting pin is removed or updated on the driver's map.
+15. Verify the driver's trip remains Active.
+16. Verify the jeepney remains active and visible as appropriate.
+17. Verify the commuter can access the completed waiting record in History.
+18. Log in or return to the driver view.
+19. End the actual trip using the driver's End Trip button.
+20. Verify the driver's trip becomes Completed.
+21. Verify the appropriate history records are updated.
+22. Verify that the waiting signal is NOT labeled Cancelled.
+23. Verify that the waiting signal completion did NOT prematurely mark the driver's trip Completed.
+24. Verify that the commuter's history distinguishes the waiting activity from a verified completed passenger journey.
+Fix any bugs found during the testing.
+
+## 8. FINAL REQUIREMENTS
+Implement this directly in the existing RideDar codebase.
+Do not merely explain the solution or provide code snippets.
+Inspect the current implementation of:
+- Waiting signal components.
+- CommuterLayout.tsx.
+- Waiting request state management.
+- Driver map.
+- Driver trip lifecycle.
+- Backend/API and database status handling.
+- Commuter Settings/Profile.
+- History components.
+Fix the actual root cause, including backend logic and database relationships if needed.
+Do not just change the Cancelled label to Completed while leaving the underlying trip lifecycle broken.
+
+The correct behavior is:
+Commuter clicks "I'm Waiting" → Active Waiting Signal → Commuter clicks "Done Waiting" → Waiting Signal Completed → Driver Trip Continues → Driver ends trip when appropriate → Driver Trip Completed → History updated.
+
+The waiting signal and the driver's trip must have separate lifecycles.
+Preserve our existing RideDar design, ensure smooth navigation, and make the functionality reliable for our HCI live demonstration.
+Report which files you modified, what logic you corrected, and what functional tests you actually completed.
+```
+
+</details>
+
+**Root cause found:** the commuter's cancel rule only ever changed the waiting signal. The trips were being ended by the **evaluation-mode sample-trip job**, which "restarted" sample jeepneys after their typical duration (J-014 after about 48 minutes) by marking the trip `cancelled` and closing every waiting signal on it. It also could not tell a generated sample trip from one a person started as the driver. During a demo this looked like "ending my wait cancelled the jeepney trip".
+
+**What was changed:**
+- New waiting-signal status `completed` (Done Waiting) and rule `completeWaitingSignal`: changes only the signal, notifies the driver ("Commuter finished waiting"), never touches the trip. Endpoint `POST /api/commuter/waiting/:id/done` (the old `/cancel` address performs the same action).
+- Sample-trip job: touches only trips it created (`sample` flag, schema v7 migration), never while a commuter is waiting for that trip, and **completes** a finished sample trip like the driver's End Trip instead of cancelling it.
+- Waiting details: prominent **Done Waiting** button, "Done waiting?" dialog (Continue Waiting / Done Waiting), trip status and signal status shown separately, return to the selected route screen.
+- Profile: "Recent waiting signals" replaced by **History**; new History page (`/app/history`) with one card per signal and its linked trip; states that RideDar does not record boarding.
+- Files: `src/types/index.ts`, `src/services/rules.ts`, `src/data/seed.ts`, `src/data/migrations.ts`, `server/app.ts`, `src/services/api.ts`, `src/lib/history.ts` (new), `src/pages/commuter/TripPages.tsx`, `src/pages/commuter/HistoryPage.tsx` (new), `src/pages/commuter/AccountPages.tsx`, `src/App.tsx`, tests.
+
+**Tests run:** 69/69 unit and API tests; the 24-step scenario as a Chrome end-to-end test (passed). The complete browser regression suite was started but stopped part-way, before it finished.
+

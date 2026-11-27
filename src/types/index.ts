@@ -296,13 +296,26 @@ export interface Trip {
    */
   assignmentType?: 'primary' | 'substitute';
   authorizationId?: string | null;
+  /**
+   * Created by the evaluation-mode sample-trip generator (simulated GPS). Only these trips are ever
+   * completed or restarted automatically; trips a person starts are controlled by that driver alone.
+   */
+  sample?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
 /* Commuter features                                                    */
 /* ------------------------------------------------------------------ */
 
-export type WaitingSignalStatus = 'active' | 'cancelled' | 'expired' | 'closed';
+/**
+ * Lifecycle of a commuter's waiting signal, INDEPENDENT of the trip's lifecycle:
+ * - active:    the driver sees the waiting pin.
+ * - completed: the commuter pressed "Done Waiting" (normal end). The trip is NOT affected.
+ * - expired:   the signal's time limit passed.
+ * - closed:    the driver ended the trip (or the trip ended otherwise) while the signal was active.
+ * - cancelled: replaced by a signal for another jeepney (and older records).
+ */
+export type WaitingSignalStatus = 'active' | 'completed' | 'cancelled' | 'expired' | 'closed';
 
 export interface WaitingSignal {
   id: string;

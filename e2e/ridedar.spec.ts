@@ -128,9 +128,9 @@ test('A + B: commuter registers, sends and cancels “I’m Waiting”; only J-0
   await expect(otherDriver.getByTestId('driver-waiting-count')).toHaveText('0');
 
   // A: commuter cancels → the driver's map updates live (WebSocket push).
-  await commuter.getByRole('button', { name: /Cancel waiting signal/ }).click();
-  await commuter.getByRole('dialog').getByRole('button', { name: 'Cancel signal' }).click();
-  await expect(commuter.getByText('Waiting signal cancelled', { exact: true })).toBeVisible();
+  await commuter.getByTestId('done-waiting').click();
+  await commuter.getByRole('dialog', { name: 'Done waiting?' }).getByRole('button', { name: 'Done Waiting' }).click();
+  await expect(commuter).toHaveURL(/\/app\/routes\/san-fernando\/(outbound|inbound)$/);
   await expect(driver.getByTestId('driver-waiting-count')).toHaveText('1');
 
   // Driver ends the trip → history + totals update.

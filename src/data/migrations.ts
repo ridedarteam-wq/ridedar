@@ -2,7 +2,7 @@
  * Upgrades a stored database to the current schema IN PLACE (records are kept, never re-seeded).
  */
 import type { AppDatabase } from '../types';
-import { defaultDocumentTypes, SAMPLE_OPERATORS, SCHEMA_VERSION } from './seed';
+import { defaultDocumentTypes, SAMPLE_LIVE_VEHICLES, SAMPLE_OPERATORS, SCHEMA_VERSION } from './seed';
 
 export function migrateDatabase(db: AppDatabase, fromVersion: number): AppDatabase {
   if (fromVersion < 5) {
@@ -39,6 +39,17 @@ export function migrateDatabase(db: AppDatabase, fromVersion: number): AppDataba
       void _v;
       db.operators.push({ ...record, createdAt: db.seededAt || Date.now() });
       for (const v of units) v.operatorId ??= o.id;
+    }
+  }
+  if (fromVersion < 7) {
+    // v7: waiting signals have their own "completed" status (Done Waiting), and automatically
+    // generated sample trips are flagged so background jobs never touch trips a person started.
+    // Mark the sample jeepneys' currently open simulated trips (fictional DEMO units only).
+    const sampleUnits = new Set<string>(SAMPLE_LIVE_VEHICLES);
+    for (const t of db.trips) {
+      const v = db.vehicles.find((x) => x.id === t.vehicleId);
+      const open = t.lifecycle === 'available' || t.lifecycle === 'in_transit';
+      if (open && sampleUnits.has(t.vehicleId) && v?.plateNumber.startsWith('DEMO-') && t.gpsMode !== 'device') t.sample = true;
     }
   }
   db.schemaVersion = SCHEMA_VERSION;

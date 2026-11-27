@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, KeyRound, LogOut, Share2, UserRound } from 'lucide-react';
+import { Bell, CheckCheck, History as HistoryIcon, KeyRound, LogOut, Share2, UserRound } from 'lucide-react';
+import { commuterHistory } from '../../lib/history';
+import { HistoryCard } from './HistoryPage';
 import type { UserNotification } from '../../types';
 import { BlueHeader, PageBody } from '../../components/layout/MobileShell';
 import { ChangePasswordForm } from '../../components/auth/LoginForm';
@@ -81,7 +83,7 @@ export function CommuterProfilePage() {
   const [form, setForm] = useState({ fullName: user.fullName, phone: user.phone ?? '' });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const signals = db.waitingSignals.filter((w) => w.commuterId === user.id).sort((a, b) => b.createdAt - a.createdAt).slice(0, 5);
+  const history = commuterHistory(db, user.id);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -165,24 +167,17 @@ export function CommuterProfilePage() {
           <Share2 className="size-4" aria-hidden /> Manage Trip Companion sharing
         </LinkButton>
 
-        <SectionCaption>Recent waiting signals</SectionCaption>
-        {signals.length === 0 ? (
-          <p className="text-sm text-muted">You haven’t sent any waiting signals.</p>
+        <SectionCaption>History</SectionCaption>
+        {history.length === 0 ? (
+          <p className="mb-2 text-sm text-muted">No history yet. Waiting signals you send appear here with the jeepney’s trip.</p>
         ) : (
-          <Card className="!p-0">
-            <ul className="divide-y divide-slate-100">
-              {signals.map((s) => (
-                <li key={s.id} className="flex items-center justify-between gap-2 px-4 py-3 text-sm">
-                  <span>
-                    <strong>{s.vehicleId}</strong> · {s.areaLabel}
-                    <span className="block text-xs text-muted">{timeAgo(s.createdAt, now)}</span>
-                  </span>
-                  <Pill tone={s.status === 'active' ? 'green' : 'gray'}>{s.status}</Pill>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          <ul className="mb-2.5 space-y-3">
+            <HistoryCard item={history[0]} now={now} />
+          </ul>
         )}
+        <LinkButton to="/app/history" variant="secondary" block>
+          <HistoryIcon className="size-4" aria-hidden /> View History{history.length ? ` (${history.length})` : ''}
+        </LinkButton>
 
         <Button variant="outline" block className="mt-6 !text-red-700" onClick={() => setConfirmLogout(true)}>
           <LogOut className="size-4" aria-hidden /> Log out

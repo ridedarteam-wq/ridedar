@@ -160,9 +160,11 @@ describe('privacy scoping and the cross-role workflow', () => {
     expect(as.users.some((u) => u.role === 'commuter')).toBe(false);
     expect(JSON.stringify(as)).not.toContain('scrypt$');
 
-    const cancel = await commuter.post(`/api/commuter/waiting/${sent.value.id}/cancel`);
-    expect(cancel.ok).toBe(true);
-    expect(rd.store.db.waitingSignals.find((w) => w.id === sent.value.id)!.status).toBe('cancelled');
+    const done = await commuter.post(`/api/commuter/waiting/${sent.value.id}/done`);
+    expect(done.ok).toBe(true);
+    expect(rd.store.db.waitingSignals.find((w) => w.id === sent.value.id)!.status).toBe('completed');
+    // Done Waiting never touches the trip.
+    expect(rd.store.db.trips.find((t) => t.id === sent.value.tripId)!.lifecycle).toBe('in_transit');
   });
 
   it('admin-created driver must change the temporary password, then can run a trip that reaches the admin', async () => {

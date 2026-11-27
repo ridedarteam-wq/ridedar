@@ -122,7 +122,8 @@ export const api = {
     /** `replaceSignalId`: the commuter confirmed replacing their current active signal with this one. */
     sendWaiting: (tripId: string, loc: GPSLocation, replaceSignalId?: string) =>
       post<{ id: string; tripId: string }>('/api/commuter/waiting', { tripId, ...fixOf(loc), source: loc.source, replaceSignalId: replaceSignalId ?? '' }),
-    cancelWaiting: (id: string) => post<{ id: string }>(`/api/commuter/waiting/${id}/cancel`),
+    /** "Done Waiting": completes the commuter's own waiting signal; never affects the trip. */
+    doneWaiting: (id: string) => post<{ id: string; status: string }>(`/api/commuter/waiting/${id}/done`),
     createShare: (input: { tripId: string; contactLabel: string; fields: ShareFields; commuterLocation: GPSLocation | null; durationMin: number }) =>
       post<{ id: string; token: string }>('/api/commuter/shares', {
         ...input,

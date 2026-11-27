@@ -30,7 +30,7 @@ import {
   upsertOperator,
   authenticate,
   cancelActivation,
-  cancelWaitingSignal,
+  completeWaitingSignal,
   changePassword,
   createDriverAccount,
   createShare,
@@ -399,9 +399,12 @@ export function createRideDarServer(config: ServerConfig): RideDarServer {
     reply(res, result, (s) => ({ id: s.id, tripId: s.tripId }));
   });
 
-  commuter.post('/waiting/:id/cancel', (req, res) => {
-    reply(res, store.mutate((d, now) => cancelWaitingSignal(d, loc(res).user.id, String(req.params.id), now)), (s) => ({ id: s.id }));
-  });
+  /** "Done Waiting": ends ONLY the commuter's own waiting signal (status completed). The trip is untouched. */
+  const doneWaiting = (req: Request, res: Response) =>
+    reply(res, store.mutate((d, now) => completeWaitingSignal(d, loc(res).user.id, String(req.params.id), now)), (s) => ({ id: s.id, status: s.status }));
+  commuter.post('/waiting/:id/done', doneWaiting);
+  // Older address kept for compatibility; it performs the same "Done Waiting" action.
+  commuter.post('/waiting/:id/cancel', doneWaiting);
 
   commuter.post('/shares', (req, res) => {
     const { user } = loc(res);

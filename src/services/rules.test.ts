@@ -12,7 +12,7 @@ import {
   changePassword,
   activeSignalsForTrip,
   authenticate,
-  cancelWaitingSignal,
+  completeWaitingSignal,
   checkWaitingEligibility,
   createShare,
   createWaitingSignal,
@@ -102,7 +102,7 @@ describe("I'm Waiting signals", () => {
     const dup = createWaitingSignal(db, input, NOW + 1000, SIM);
     expect(dup.ok === false && dup.code).toBe('duplicate');
     if (!first.ok) return;
-    expect(cancelWaitingSignal(db, 'U-COM-1', first.value.id, NOW + 2000).ok).toBe(true);
+    expect(completeWaitingSignal(db, 'U-COM-1', first.value.id, NOW + 2000).ok).toBe(true);
     const tooSoon = createWaitingSignal(db, input, NOW + 10_000, SIM);
     expect(tooSoon.ok === false && tooSoon.code).toBe('rate_limited');
     expect(createWaitingSignal(db, input, NOW + 61_000, SIM).ok).toBe(true);
@@ -305,7 +305,8 @@ describe('server-side safeguards', () => {
     expect(created).toBeGreaterThan(0);
     const j014 = db.trips.filter((t) => t.vehicleId === 'J-014' && (t.lifecycle === 'in_transit' || t.lifecycle === 'available'));
     expect(j014).toHaveLength(1); // the old one was cancelled, never duplicated
-    expect(db.trips.find((t) => t.id === 'TRP-2001')!.lifecycle).toBe('cancelled');
+    // A finished sample trip is COMPLETED (like the driver's End Trip), never 'cancelled'.
+    expect(db.trips.find((t) => t.id === 'TRP-2001')!.lifecycle).toBe('completed');
     expect(refreshSampleTrips(db, later + 1000, 'all')).toBe(5);
   });
 });

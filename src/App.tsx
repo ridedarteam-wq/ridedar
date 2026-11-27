@@ -10,6 +10,7 @@ import { CommuterHomePage, CommuterRoutesPage, RouteAvailabilityPage, RouteDirec
 import { ConfirmLocationPage, TrackTripPage, TrackingPage } from './pages/commuter/TripPages';
 import { ManageSharingPage, TripCompanionPage } from './pages/commuter/SharingPages';
 import { CommuterNotificationsPage, CommuterProfilePage } from './pages/commuter/AccountPages';
+import { CommuterHistoryPage } from './pages/commuter/HistoryPage';
 import { DriverLayout } from './pages/driver/DriverLayout';
 import { DailySummaryPage, DriverDashboardPage, DriverHistoryPage, DriverLoginPage, DriverMapPage, DriverNotificationsPage, DriverOwnProfilePage, TripActivationPage } from './pages/driver/DriverPages';
 import { AdminLayout, AdminLoginPage } from './pages/admin/AdminLayout';
@@ -56,6 +57,7 @@ export default function App() {
                 <Route path="sharing" element={<ManageSharingPage />} />
                 <Route path="notifications" element={<CommuterNotificationsPage />} />
                 <Route path="profile" element={<CommuterProfilePage />} />
+                <Route path="history" element={<CommuterHistoryPage />} />
               </Route>
 
               {/* B. Driver: private mobile app. No public registration. */}
