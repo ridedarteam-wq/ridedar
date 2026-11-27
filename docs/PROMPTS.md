@@ -6,7 +6,7 @@ This file records the prompts given to AI tools while building RideDar, what eac
 
 | Phase | Tool | Who prompted | Result |
 |---|---|---|---|
-| 1. Initial application build | *(to be completed by the group member who built it — see Part 1)* | Group member | Working app: commuter, driver and admin roles, server, database, tests |
+| 1. Initial design and first version | Figma (prototype) | RideDar team | Figma prototype of the commuter, driver and admin screens, and the first coded version built from it. Prompts from this stage were not saved (Part 1) |
 | 2. HCI final refinements | Claude Code (Claude Opus 5.5) in VS Code, 27 Nov 2026 | Francheska | The five refinements, tests, audits, report (Part 2) |
 | 3. Learning, deployment and submission help | Claude Code (Claude Opus 5.5) in VS Code, 27 Nov 2026 | Francheska | Explanations, study guide, design handoff, GitHub setup (Part 3) |
 | 4. "Done Waiting" correction | Claude Code (Claude Opus 5.5) in VS Code, 27 Nov 2026 | Francheska | Separate waiting-signal and trip lifecycles, root-cause fix, commuter History (Part 4) |
@@ -15,11 +15,12 @@ This file records the prompts given to AI tools while building RideDar, what eac
 
 ## Part 1 — Initial build prompts
 
-> **To complete:** paste here the prompts the group used to create the first version of RideDar (the app that existed before 27 Nov 2026), with the tool, date and a one-line note of what each produced. Do not reconstruct prompts from memory as if they were exact; mark anything paraphrased as "(paraphrased)".
+The first version of RideDar was designed by the team as a **Figma prototype**:
+https://www.figma.com/proto/VSQdFMtWs9dACCm7QbEXxq/Untitled?node-id=1-3&starting-point-node-id=1%3A2555&t=6aVWGv17AgUAqPMt-1
 
-| # | Date | Tool | Prompt (or summary, marked paraphrased) | What it produced |
-|---|---|---|---|---|
-| 1 | | | | |
+The first coded version was built from that prototype; screens in the code still reference their Figma frames (search the source for `Figma`, e.g. `Commuter Login (Figma 1:1825)`).
+
+**The prompts used during this first stage were not saved and cannot be retrieved.** They are not reconstructed here, so that this document lists only prompts that are recorded exactly. All prompts from 27 November 2026 onward are documented in full in Parts 2–4.
 
 ---
 
